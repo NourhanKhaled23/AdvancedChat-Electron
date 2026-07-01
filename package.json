@@ -1,0 +1,80 @@
+{
+  "name": "advancedchat-desktop",
+  "version": "1.0.0",
+  "description": "AdvancedChat - Professional Real-Time Desktop Chat Application",
+  "main": "electron/main.js",
+  "author": "NourhanKhaled23",
+  "license": "MIT",
+  "homepage": "https://github.com/NourhanKhaled23/AdvancedChat-Desktop",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win",
+    "build:portable": "electron-builder --win portable",
+    "build:installer": "electron-builder --win nsis",
+    "pack": "electron-builder --dir",
+    "postinstall": "electron-builder install-app-deps"
+  },
+  "devDependencies": {
+    "electron": "^32.3.3",
+    "electron-builder": "^25.1.8",
+    "png-to-ico": "^3.0.1"
+  },
+  "build": {
+    "appId": "com.nourhankhaled.advancedchat",
+    "productName": "AdvancedChat",
+    "copyright": "Copyright © 2024 NourhanKhaled23",
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "electron/**/*",
+      "assets/**/*",
+      "backend/**/*",
+      "node_modules/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "backend",
+        "to": "backend",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "allowElevation": true,
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AdvancedChat",
+      "include": "assets/installer.nsh"
+    },
+    "portable": {
+      "artifactName": "AdvancedChat-${version}-portable.exe"
+    }
+  }
+}
