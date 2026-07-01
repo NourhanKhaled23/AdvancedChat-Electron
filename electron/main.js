@@ -5,9 +5,9 @@ const http = require('http');
 const fs = require('fs');
 
 // ─── Configuration ──────────────────────────────────────────────────────────
-const BACKEND_PORT = 5117;
+const BACKEND_PORT = 5017;
 const BACKEND_HOST = `http://localhost:${BACKEND_PORT}`;
-const MAX_BOOT_WAIT_MS = 30000;
+const MAX_BOOT_WAIT_MS = 45000;
 const POLL_INTERVAL_MS = 500;
 const IS_DEV = process.argv.includes('--dev');
 
@@ -304,40 +304,49 @@ function startBackend() {
     const env = {
       ...process.env,
       ASPNETCORE_ENVIRONMENT: IS_DEV ? 'Development' : 'Production',
-      ASPNETCORE_URLS: BACKEND_HOST,
       DOTNET_NOLOGO: '1',
       DOTNET_CLI_TELEMETRY_OPTOUT: '1',
+      DOTNET_RUNNING_IN_CONTAINER: '0',
     };
 
-    backendProcess = spawn(exePath, [], {
+    // Pass URL via command-line argument (more reliable than env var in packaged apps)
+    backendProcess = spawn(exePath, ['--urls', BACKEND_HOST], {
       cwd: backendDir,
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: false,
+      windowsHide: true,
     });
+
+    let resolved = false;
 
     backendProcess.stdout.on('data', (data) => {
       const text = data.toString();
       if (IS_DEV) process.stdout.write('[backend] ' + text);
-      if (text.includes('Now listening on') || text.includes('Application started')) {
+      if (!resolved && (text.includes('Now listening on') || text.includes('Application started') || text.includes('Content root path'))) {
+        resolved = true;
         resolve();
       }
     });
 
     backendProcess.stderr.on('data', (data) => {
-      if (IS_DEV) process.stderr.write('[backend-err] ' + data.toString());
+      const text = data.toString();
+      if (IS_DEV) process.stderr.write('[backend-err] ' + text);
     });
 
     backendProcess.on('error', (err) => reject(new Error(`Failed to spawn backend: ${err.message}`)));
 
-    backendProcess.on('exit', (code) => {
-      if (code !== 0 && code !== null && mainWindow) {
+    backendProcess.on('exit', (code, signal) => {
+      if (!resolved) {
+        reject(new Error(`Backend exited early with code ${code}`));
+        resolved = true;
+      } else if (code !== 0 && code !== null && mainWindow) {
         dialog.showErrorBox('Backend Crashed', `The chat server exited unexpectedly (code ${code}).`);
       }
     });
 
-    // Resolve after a short delay if stdout didn't fire yet
-    setTimeout(resolve, 3000);
+    // Fallback: resolve after 4 seconds if stdout detection fails (backend may have started quietly)
+    setTimeout(() => { if (!resolved) { resolved = true; resolve(); } }, 4000);
   });
 }
 
